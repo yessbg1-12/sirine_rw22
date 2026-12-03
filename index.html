@@ -3,9 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Monitoring Banjir v3.0</title>
-  <!-- Menggunakan Eclipse Paho MQTT (Sangat ringan & kompatibel semua browser HP) -->
-  <script src="https://cloudflare.com"></script>
+  <title>Monitoring Banjir v3.1</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
@@ -49,12 +47,12 @@
 <div class="container">
   <div class="header">
     <div>
-      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.0</span></div>
+      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.1</span></div>
       <div id="broker-status" style="font-size: 0.8rem; color: #facc15;">Memulai koneksi...</div>
     </div>
     <div>
       <select id="admin-select" onchange="saveAdmin()">
-        <option value="Admin 1 (Budi)">Admin 1 (Budi)</option>
+        <option value="Admin 1 (Budi)">Admin 1 (ANTON)</option>
         <option value="Admin 2 (Siti)">Admin 2 (Siti)</option>
         <option value="Admin 3 (Andi)">Admin 3 (Andi)</option>
       </select>
@@ -107,146 +105,214 @@
   </div>
 </div>
 
+<!-- MINI MQTT OVER WEBSOCKET CLIENT (TANPA PERLU LIBRARY EKSTERNAL) -->
 <script>
-  const TOPIC_PREFIX  = "sistem_sirine_GCR_RW022";
-  const TOPIC_AIR     = `${TOPIC_PREFIX}/sensor/air`;
-  const TOPIC_TRIGGER = `${TOPIC_PREFIX}/alarm/trigger`;
-  const TOPIC_LOG     = `${TOPIC_PREFIX}/log`;
-  const TOPIC_STATUS  = `${TOPIC_PREFIX}/status/+`;
-
-  const statusText = document.getElementById('broker-status');
-  const adminSelect = document.getElementById('admin-select');
-
-  if (localStorage.getItem('selectedAdmin')) {
-    adminSelect.value = localStorage.getItem('selectedAdmin');
-  }
-  function saveAdmin() {
-    localStorage.setItem('selectedAdmin', adminSelect.value);
+class MiniMQTT {
+  constructor(url, clientId) {
+    this.url = url;
+    this.clientId = clientId;
+    this.ws = null;
+    this.packetId = 1;
+    this.pingTimer = null;
+    this.onConnect = () => {};
+    this.onMessage = () => {};
+    this.onClose = () => {};
+    this.onError = () => {};
   }
 
-  let client;
-  let isConnected = false;
+  encodeStr(str) {
+    const enc = new TextEncoder().encode(str);
+    return [enc.length >> 8, enc.length & 0xff, ...enc];
+  }
 
-  function connectBroker() {
-    if (typeof Paho === 'undefined') {
-      statusText.innerText = "Error: Library MQTT gagal dimuat!";
-      statusText.style.color = "#f87171";
-      return;
-    }
+  encodeLen(len) {
+    const bytes = [];
+    do {
+      let digit = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) digit |= 0x80;
+      bytes.push(digit);
+    } while (len > 0);
+    return bytes;
+  }
 
-    statusText.innerText = "Menghubungkan ke EMQX (8084)...";
-    statusText.style.color = "#facc15";
+  connect() {
+    this.ws = new WebSocket(this.url, 'mqtt');
+    this.ws.binaryType = 'arraybuffer';
 
-    const clientId = "WebAdmin-" + Math.random().toString(16).substr(2, 8);
-    // Menggunakan Paho MQTT ke broker.emqx.io port 8084 path /mqtt
-    client = new Paho.MQTT.Client("broker.emqx.io", 8084, "/mqtt", clientId);
-
-    client.onConnectionLost = function(responseObject) {
-      isConnected = false;
-      statusText.innerText = "Terputus: " + responseObject.errorMessage + " (Mencoba ulang...)";
-      statusText.style.color = "#f87171";
-      setTimeout(connectBroker, 3000);
+    this.ws.onopen = () => {
+      const payload = this.encodeStr(this.clientId);
+      const varHeader = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c]; // MQTT 3.1.1, CleanSession, KeepAlive 60s
+      const remLen = this.encodeLen(varHeader.length + payload.length);
+      this.ws.send(new Uint8Array([0x10, ...remLen, ...varHeader, ...payload]));
     };
 
-    client.onMessageArrived = function(message) {
-      const topic = message.destinationName;
-      const msg = message.payloadString;
+    this.ws.onmessage = (evt) => {
+      const data = new Uint8Array(evt.data);
+      const packetType = data[0] >> 4;
 
-      if (topic === TOPIC_AIR) {
-        const el = document.getElementById('status-air');
-        el.innerText = msg;
-        el.className = (msg === 'BAHAYA') ? 'status-box bahaya' : 'status-box aman';
-      }
-
-      if (topic === TOPIC_TRIGGER) {
-        const el = document.getElementById('status-alarm');
-        el.innerText = (msg === 'ON') ? 'BERBUNYI' : 'MATI';
-        el.className = (msg === 'ON') ? 'status-box bahaya' : 'status-box aman';
-      }
-
-      if (topic.startsWith(`${TOPIC_PREFIX}/status/`)) {
-        const devId = topic.split('/').pop();
-        const badge = document.getElementById(`dev-${devId}`);
-        if (badge) {
-          badge.innerText = msg;
-          badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
+      if (packetType === 2) { // CONNACK
+        if (data[3] === 0) {
+          this.pingTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+              this.ws.send(new Uint8Array([0xc0, 0x00])); // PINGREQ
+            }
+          }, 25000);
+          this.onConnect();
+        } else {
+          this.onError("Ditolak Broker (Kode " + data[3] + ")");
         }
-      }
+      } else if (packetType === 3) { // PUBLISH
+        const flags = data[0] & 0x0f;
+        const qos = (flags >> 1) & 0x03;
+        let idx = 1, mult = 1, remLen = 0, byte;
+        do {
+          byte = data[idx++];
+          remLen += (byte & 127) * mult;
+          mult *= 128;
+        } while ((byte & 128) !== 0);
 
-      if (topic === TOPIC_LOG) {
-        try {
-          const data = JSON.parse(msg);
-          addLog(data.sumber, data.aksi);
-        } catch (e) {
-          addLog("Sistem", msg);
-        }
+        const topicLen = (data[idx] << 8) | data[idx + 1];
+        idx += 2;
+        const topic = new TextDecoder().decode(data.slice(idx, idx + topicLen));
+        idx += topicLen;
+        if (qos > 0) idx += 2;
+        const msg = new TextDecoder().decode(data.slice(idx));
+        this.onMessage(topic, msg);
       }
     };
 
-    client.connect({
-      useSSL: true,
-      timeout: 5,
-      onSuccess: function() {
-        isConnected = true;
-        statusText.innerText = "Terhubung ke Server (Online)";
-        statusText.style.color = "#4ade80";
-        client.subscribe(TOPIC_AIR);
-        client.subscribe(TOPIC_TRIGGER);
-        client.subscribe(TOPIC_LOG);
-        client.subscribe(TOPIC_STATUS);
-      },
-      onFailure: function(err) {
-        isConnected = false;
-        statusText.innerText = "Gagal: " + err.errorMessage + " (Cek WiFi/Port 8084)";
-        statusText.style.color = "#f87171";
-        setTimeout(connectBroker, 4000);
+    this.ws.onerror = () => this.onError("Socket Error / Port Diblokir");
+    this.ws.onclose = () => {
+      clearInterval(this.pingTimer);
+      this.onClose();
+    };
+  }
+
+  subscribe(topic) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const pid = this.packetId++;
+    const payload = [...this.encodeStr(topic), 0x00];
+    const varHeader = [pid >> 8, pid & 0xff];
+    const remLen = this.encodeLen(varHeader.length + payload.length);
+    this.ws.send(new Uint8Array([0x82, ...remLen, ...varHeader, ...payload]));
+  }
+
+  publish(topic, msg, retain = false) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const headerByte = 0x30 | (retain ? 0x01 : 0x00);
+    const topicBytes = this.encodeStr(topic);
+    const msgBytes = Array.from(new TextEncoder().encode(msg));
+    const remLen = this.encodeLen(topicBytes.length + msgBytes.length);
+    this.ws.send(new Uint8Array([headerByte, ...remLen, ...topicBytes, ...msgBytes]));
+  }
+}
+
+// --- KONFIGURASI APLIKASI ---
+const TOPIC_PREFIX  = "sistem_sirine_GCR_RW022";
+const TOPIC_AIR     = `${TOPIC_PREFIX}/sensor/air`;
+const TOPIC_TRIGGER = `${TOPIC_PREFIX}/alarm/trigger`;
+const TOPIC_LOG     = `${TOPIC_PREFIX}/log`;
+const TOPIC_STATUS  = `${TOPIC_PREFIX}/status/+`;
+
+const statusText = document.getElementById('broker-status');
+const adminSelect = document.getElementById('admin-select');
+
+if (localStorage.getItem('selectedAdmin')) {
+  adminSelect.value = localStorage.getItem('selectedAdmin');
+}
+function saveAdmin() {
+  localStorage.setItem('selectedAdmin', adminSelect.value);
+}
+
+let mqttClient;
+let isConnected = false;
+
+function startConnection() {
+  statusText.innerText = "Menghubungkan ke EMQX (8084)...";
+  statusText.style.color = "#facc15";
+
+  const cid = "WebAdmin-" + Math.random().toString(16).substr(2, 8);
+  mqttClient = new MiniMQTT("wss://broker.emqx.io:8084/mqtt", cid);
+
+  mqttClient.onConnect = () => {
+    isConnected = true;
+    statusText.innerText = "Terhubung ke Server (Online)";
+    statusText.style.color = "#4ade80";
+    mqttClient.subscribe(TOPIC_AIR);
+    mqttClient.subscribe(TOPIC_TRIGGER);
+    mqttClient.subscribe(TOPIC_LOG);
+    mqttClient.subscribe(TOPIC_STATUS);
+  };
+
+  mqttClient.onMessage = (topic, msg) => {
+    if (topic === TOPIC_AIR) {
+      const el = document.getElementById('status-air');
+      el.innerText = msg;
+      el.className = (msg === 'BAHAYA') ? 'status-box bahaya' : 'status-box aman';
       }
-    });
-  }
-
-  function publishMsg(topic, payload, retained = false) {
-    if (!isConnected) return;
-    const message = new Paho.MQTT.Message(payload);
-    message.destinationName = topic;
-    message.retained = retained;
-    client.send(message);
-  }
-
-  // Jalankan koneksi saat halaman selesai dimuat
-  window.onload = connectBroker;
-
-  // --- LOGIKA TOMBOL PANIK ---
-  const btnPanic = document.getElementById('btn-panic');
-  let isHolding = false;
-
-  function triggerPanicStart(e) {
-    e.preventDefault();
-    if (isHolding || !isConnected) return;
-    isHolding = true;
-    btnPanic.classList.add('active');
-    btnPanic.innerText = "SIRINE AKTIF (LEPAS UNTUK MATIKAN)";
-
-    const adminName = adminSelect.value + " (App)";
-    publishMsg(TOPIC_TRIGGER, "ON", true);
-    publishMsg(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DITEKAN" }), false);
-  }
-
-  function triggerPanicEnd(e) {
-    e.preventDefault();
-    if (!isHolding) return;
-    isHolding = false;
-    btnPanic.classList.remove('active');
-    btnPanic.innerText = "TAHAN TOMBOL PANIK";
-
-    if (!isConnected) return;
-    const adminName = adminSelect.value + " (App)";
-    publishMsg(TOPIC_TRIGGER, "OFF", true);
-    publishMsg(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DILEPAS (RESET)" }), false);
-  }
-
-  btnPanic.addEventListener('mousedown', triggerPanicStart);
-  btnPanic.addEventListener('mouseup', triggerPanicEnd);
-  btnPanic.addEventListener('mouseleave', triggerPanicEnd);
+if (topic === TOPIC_TRIGGER) {
+const el = document.getElementById('status-alarm');
+el.innerText = (msg === 'ON') ? 'BERBUNYI' : 'MATI';
+el.className = (msg === 'ON') ? 'status-box bahaya' : 'status-box aman';
+}
+if (topic.startsWith(${TOPIC_PREFIX}/status/)) {
+const devId = topic.split('/').pop();
+const badge = document.getElementById(dev-${devId});
+if (badge) {
+badge.innerText = msg;
+badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
+}
+}
+if (topic === TOPIC_LOG) {
+try {
+const data = JSON.parse(msg);
+addLog(data.sumber, data.aksi);
+} catch (e) {
+addLog("Sistem", msg);
+}
+}
+};
+mqttClient.onError = (err) => {
+statusText.innerText = "Error: " + err;
+statusText.style.color = "#f87171";
+};
+mqttClient.onClose = () => {
+isConnected = false;
+statusText.innerText = "Terputus. Menghubungkan ulang...";
+statusText.style.color = "#f87171";
+setTimeout(startConnection, 3000);
+};
+mqttClient.connect();
+}
+startConnection();
+// --- LOGIKA TOMBOL PANIK ---
+const btnPanic = document.getElementById('btn-panic');
+let isHolding = false;
+function triggerPanicStart(e) {
+e.preventDefault();
+if (isHolding || !isConnected) return;
+isHolding = true;
+btnPanic.classList.add('active');
+btnPanic.innerText = "SIRINE AKTIF (LEPAS UNTUK MATIKAN)";
+const adminName = adminSelect.value + " (App)";
+mqttClient.publish(TOPIC_TRIGGER, "ON", true);
+mqttClient.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DITEKAN" }), false);
+}
+function triggerPanicEnd(e) {
+e.preventDefault();
+if (!isHolding) return;
+isHolding = false;
+btnPanic.classList.remove('active');
+btnPanic.innerText = "TAHAN TOMBOL PANIK";
+if (!isConnected) return;
+const adminName = adminSelect.value + " (App)";
+mqttClient.publish(TOPIC_TRIGGER, "OFF", true);
+mqttClient.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DILEPAS (RESET)" }), false);
+}
+btnPanic.addEventListener('mousedown', triggerPanicStart);
+btnPanic.addEventListener('mouseup', triggerPanicEnd);
+btnPanic.addEventListener('mouseleave', triggerPanicEnd);
 btnPanic.addEventListener('touchstart', triggerPanicStart);
 btnPanic.addEventListener('touchend', triggerPanicEnd);
 btnPanic.addEventListener('touchcancel', triggerPanicEnd);
