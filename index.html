@@ -126,7 +126,7 @@
   }
 
   // Koneksi ke EMQX Broker via Secure WebSocket (WSS Port 8084)
-  const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+  const client = mqtt.connect('wss://broker.emqx.io:1883/mqtt', {
     clientId: 'WebAdmin-' + Math.random().toString(16).substr(2, 8)
   });
 
