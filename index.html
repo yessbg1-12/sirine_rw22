@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Monitoring Banjir v3.3</title>
+  <title>Monitoring Banjir v3.4</title>
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
@@ -33,7 +33,7 @@
 <div class="container">
   <div class="header">
     <div>
-      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.3</span></div>
+      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.4</span></div>
       <div id="broker-status" style="font-size: 0.8rem; color: #facc15;">Memulai koneksi...</div>
     </div>
     <div>
@@ -116,13 +116,13 @@
 
   function encodeStr(str) {
     var enc = new TextEncoder().encode(str);
-    var arr = [enc.length >> 8, enc.length & 255];
+    var arr = new Array(enc.length >> 8, enc.length & 255);
     for (var i = 0; i < enc.length; i++) arr.push(enc[i]);
     return arr;
   }
 
   function encodeLen(len) {
-    var bytes = [];
+    var bytes = new Array();
     do {
       var digit = len % 128;
       len = Math.floor(len / 128);
@@ -147,9 +147,9 @@
 
     ws.onopen = function() {
       var payload = encodeStr(cid);
-      var varHeader =;
+      var varHeader = new Array(0, 4, 77, 81, 84, 84, 4, 2, 0, 60);
       var remLen = encodeLen(varHeader.length + payload.length);
-      var packet = [16].concat(remLen, varHeader, payload);
+      var packet = new Array(16).concat(remLen, varHeader, payload);
       ws.send(new Uint8Array(packet));
     };
 
@@ -164,7 +164,10 @@
           statusText.style.color = "#4ade80";
           
           pingTimer = setInterval(function() {
-            if (ws && ws.readyState === 1) ws.send(new Uint8Array([192, 0]));
+            if (ws && ws.readyState === 1) {
+              var pingPkt = new Array(192, 0);
+              ws.send(new Uint8Array(pingPkt));
+            }
           }, 25000);
 
           mqttSubscribe(TOPIC_AIR);
@@ -212,10 +215,11 @@
   function mqttSubscribe(topic) {
     if (!ws || ws.readyState !== 1) return;
     var pid = packetId++;
-    var payload = encodeStr(topic).concat([0]);
-    var varHeader = [pid >> 8, pid & 255];
+    var payload = encodeStr(topic);
+    payload.push(0);
+    var varHeader = new Array(pid >> 8, pid & 255);
     var remLen = encodeLen(varHeader.length + payload.length);
-    var packet = [130].concat(remLen, varHeader, payload);
+    var packet = new Array(130).concat(remLen, varHeader, payload);
     ws.send(new Uint8Array(packet));
   }
 
@@ -224,10 +228,10 @@
     var headerByte = 48 | (retain ? 1 : 0);
     var topicBytes = encodeStr(topic);
     var enc = new TextEncoder().encode(msg);
-    var msgBytes = [];
+    var msgBytes = new Array();
     for (var i = 0; i < enc.length; i++) msgBytes.push(enc[i]);
     var remLen = encodeLen(topicBytes.length + msgBytes.length);
-    var packet = [headerByte].concat(remLen, topicBytes, msgBytes);
+    var packet = new Array(headerByte).concat(remLen, topicBytes, msgBytes);
     ws.send(new Uint8Array(packet));
   }
 
@@ -245,8 +249,8 @@
     if (topic.indexOf(TOPIC_PREFIX + "/status/") === 0) {
       var devId = topic.split('/').pop();
       var badge = document.getElementById('dev-' + devId);
-      if (badge) {
-        badge.innerText = msg;
+if (badge) {
+badge.innerText = msg;
 badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
 }
 }
