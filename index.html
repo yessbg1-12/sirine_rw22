@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Monitoring Banjir v3.4</title>
+  <title>Monitoring Banjir v3.5</title>
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
@@ -33,12 +33,12 @@
 <div class="container">
   <div class="header">
     <div>
-      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.4</span></div>
+      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.5</span></div>
       <div id="broker-status" style="font-size: 0.8rem; color: #facc15;">Memulai koneksi...</div>
     </div>
     <div>
       <select id="admin-select" onchange="saveAdmin()">
-        <option value="Admin 1 (Budi)">Admin 1 (JOKO)</option>
+        <option value="Admin 1 (Budi)">Admin 1 (Budi)</option>
         <option value="Admin 2 (Siti)">Admin 2 (Siti)</option>
         <option value="Admin 3 (Andi)">Admin 3 (Andi)</option>
       </select>
@@ -88,25 +88,16 @@
 </div>
 
 <script>
-  window.onerror = function(msg, url, line) {
-    var st = document.getElementById('broker-status');
-    if (st) {
-      st.innerText = "Error Baris " + line + ": " + msg;
-      st.style.color = "#f87171";
-    }
-  };
-</script>
+  var statusText = document.getElementById('broker-status');
+  statusText.innerText = "JavaScript Aktif! Menghubungkan...";
 
-<script>
-  var TOPIC_PREFIX  = "sistem_banjir_GCR_RW022";
+  var TOPIC_PREFIX  = "banjir_rt05_x9k2m";
   var TOPIC_AIR     = TOPIC_PREFIX + "/sensor/air";
   var TOPIC_TRIGGER = TOPIC_PREFIX + "/alarm/trigger";
   var TOPIC_LOG     = TOPIC_PREFIX + "/log";
   var TOPIC_STATUS  = TOPIC_PREFIX + "/status/+";
 
-  var statusText = document.getElementById('broker-status');
   var adminSelect = document.getElementById('admin-select');
-
   if (localStorage.getItem('selectedAdmin')) {
     adminSelect.value = localStorage.getItem('selectedAdmin');
   }
@@ -114,22 +105,40 @@
     localStorage.setItem('selectedAdmin', adminSelect.value);
   }
 
-  function encodeStr(str) {
-    var enc = new TextEncoder().encode(str);
-    var arr = new Array(enc.length >> 8, enc.length & 255);
-    for (var i = 0; i < enc.length; i++) arr.push(enc[i]);
-    return arr;
+  function strToBytes(str) {
+    return new TextEncoder().encode(str);
   }
 
-  function encodeLen(len) {
-    var bytes = new Array();
+  function makePacket(typeByte, bodyBytes) {
+    var len = bodyBytes.length;
+    var lenBytes = new Array();
     do {
-      var digit = len % 128;
+      var d = len % 128;
       len = Math.floor(len / 128);
-      if (len > 0) digit = digit | 128;
-      bytes.push(digit);
+      if (len > 0) d = d | 128;
+      lenBytes.push(d);
     } while (len > 0);
-    return bytes;
+
+    var out = new Uint8Array(1 + lenBytes.length + bodyBytes.length);
+    out.set(Uint8Array.of(typeByte), 0);
+    out.set(Uint8Array.from(lenBytes), 1);
+    out.set(bodyBytes, 1 + lenBytes.length);
+    return out;
+  }
+
+  function packStr(str) {
+    var b = strToBytes(str);
+    var out = new Uint8Array(2 + b.length);
+    out.set(Uint8Array.of(b.length >> 8, b.length & 255), 0);
+    out.set(b, 2);
+    return out;
+  }
+
+  function joinBytes(a, b) {
+    var out = new Uint8Array(a.length + b.length);
+    out.set(a, 0);
+    out.set(b, a.length);
+    return out;
   }
 
   var ws = null;
@@ -146,28 +155,23 @@
     ws.binaryType = "arraybuffer";
 
     ws.onopen = function() {
-      var payload = encodeStr(cid);
-      var varHeader = new Array(0, 4, 77, 81, 84, 84, 4, 2, 0, 60);
-      var remLen = encodeLen(varHeader.length + payload.length);
-      var packet = new Array(16).concat(remLen, varHeader, payload);
-      ws.send(new Uint8Array(packet));
+      var header = Uint8Array.of(0, 4, 77, 81, 84, 84, 4, 2, 0, 60);
+      var body = joinBytes(header, packStr(cid));
+      ws.send(makePacket(16, body));
     };
 
     ws.onmessage = function(evt) {
       var data = new Uint8Array(evt.data);
-      var packetType = data[0] >> 4;
+      var packetType = data.at(0) >> 4;
 
       if (packetType === 2) {
-        if (data[3] === 0) {
+        if (data.at(3) === 0) {
           isConnected = true;
           statusText.innerText = "Terhubung ke Server (Online)";
           statusText.style.color = "#4ade80";
           
           pingTimer = setInterval(function() {
-            if (ws && ws.readyState === 1) {
-              var pingPkt = new Array(192, 0);
-              ws.send(new Uint8Array(pingPkt));
-            }
+            if (ws && ws.readyState === 1) ws.send(Uint8Array.of(192, 0));
           }, 25000);
 
           mqttSubscribe(TOPIC_AIR);
@@ -175,20 +179,20 @@
           mqttSubscribe(TOPIC_LOG);
           mqttSubscribe(TOPIC_STATUS);
         } else {
-          statusText.innerText = "Ditolak Broker (Kode " + data[3] + ")";
+          statusText.innerText = "Ditolak Broker (Kode " + data.at(3) + ")";
           statusText.style.color = "#f87171";
         }
       } else if (packetType === 3) {
-        var flags = data[0] & 15;
+        var flags = data.at(0) & 15;
         var qos = (flags >> 1) & 3;
         var idx = 1, mult = 1, remLen = 0, b;
         do {
-          b = data[idx++];
+          b = data.at(idx++);
           remLen += (b & 127) * mult;
           mult *= 128;
         } while ((b & 128) !== 0);
 
-        var topicLen = (data[idx] << 8) | data[idx + 1];
+        var topicLen = (data.at(idx) << 8) | data.at(idx + 1);
         idx += 2;
         var topic = new TextDecoder().decode(data.slice(idx, idx + topicLen));
         idx += topicLen;
@@ -215,24 +219,16 @@
   function mqttSubscribe(topic) {
     if (!ws || ws.readyState !== 1) return;
     var pid = packetId++;
-    var payload = encodeStr(topic);
-    payload.push(0);
-    var varHeader = new Array(pid >> 8, pid & 255);
-    var remLen = encodeLen(varHeader.length + payload.length);
-    var packet = new Array(130).concat(remLen, varHeader, payload);
-    ws.send(new Uint8Array(packet));
+    var head = Uint8Array.of(pid >> 8, pid & 255);
+    var body = joinBytes(head, joinBytes(packStr(topic), Uint8Array.of(0)));
+    ws.send(makePacket(130, body));
   }
 
   function mqttPublish(topic, msg, retain) {
     if (!ws || ws.readyState !== 1) return;
     var headerByte = 48 | (retain ? 1 : 0);
-    var topicBytes = encodeStr(topic);
-    var enc = new TextEncoder().encode(msg);
-    var msgBytes = new Array();
-    for (var i = 0; i < enc.length; i++) msgBytes.push(enc[i]);
-    var remLen = encodeLen(topicBytes.length + msgBytes.length);
-    var packet = new Array(headerByte).concat(remLen, topicBytes, msgBytes);
-    ws.send(new Uint8Array(packet));
+    var body = joinBytes(packStr(topic), strToBytes(msg));
+    ws.send(makePacket(headerByte, body));
   }
 
   function handleMessage(topic, msg) {
@@ -249,13 +245,13 @@
     if (topic.indexOf(TOPIC_PREFIX + "/status/") === 0) {
       var devId = topic.split('/').pop();
       var badge = document.getElementById('dev-' + devId);
-if (badge) {
-badge.innerText = msg;
-badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
-}
-}
-if (topic === TOPIC_LOG) {
-try {
+      if (badge) {
+        badge.innerText = msg;
+        badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
+      }
+    }
+    if (topic === TOPIC_LOG) {
+      try {
 var data = JSON.parse(msg);
 addLog(data.sumber, data.aksi);
 } catch (e) {
