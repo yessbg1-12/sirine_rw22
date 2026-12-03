@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Monitoring Banjir & Panic Button</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
+    .container { max-width: 500px; margin: 0 auto; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    h2, h3 { margin-top: 0; font-size: 1.1rem; color: #94a3b8; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
+    .online { background: #166534; color: #4ade80; }
+    .offline { background: #7f1d1d; color: #f87171; }
+    
+    .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .status-box { padding: 16px; border-radius: 10px; text-align: center; font-weight: bold; font-size: 1.2rem; background: #334155; }
+    .aman { background: #065f46; color: #34d399; border: 2px solid #10b981; }
+    .bahaya { background: #991b1b; color: #fca5a5; border: 2px solid #ef4444; animation: pulse 1s infinite; }
+
+    .device-list { display: flex; flex-direction: column; gap: 8px; }
+    .device-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #0f172a; border-radius: 8px; font-size: 0.9rem; }
+
+    /* Tombol Panik Tahan */
+    .panic-btn {
+      width: 100%; padding: 24px; border: none; border-radius: 16px;
+      background: linear-gradient(145deg, #dc2626, #991b1b);
+      color: white; font-size: 1.3rem; font-weight: bold; cursor: pointer;
+      box-shadow: 0 6px 0 #7f1d1d; user-select: none; -webkit-user-select: none;
+      touch-action: manipulation; transition: transform 0.1s;
+    }
+    .panic-btn:active, .panic-btn.active {
+      transform: translateY(4px); box-shadow: 0 2px 0 #7f1d1d; background: #ef4444;
+    }
+
+    .log-box { max-height: 220px; overflow-y: auto; font-size: 0.85rem; background: #0f172a; padding: 10px; border-radius: 8px; }
+    .log-entry { padding: 6px 0; border-bottom: 1px solid #1e293b; }
+    .log-time { color: #64748b; font-size: 0.75rem; }
+
+    select { background: #334155; color: white; border: 1px solid #475569; padding: 6px 10px; border-radius: 8px; font-weight: bold; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div>
+      <div style="font-size: 1.2rem; font-weight: bold;">Sistem Peringatan Banjir</div>
+      <div id="broker-status" style="font-size: 0.8rem; color: #facc15;">Menghubungkan ke Broker...</div>
+    </div>
+    <div>
+      <select id="admin-select" onchange="saveAdmin()">
+        <option value="RW ANTON">Admin 1 (Budi)</option>
+        <option value="RT JOKO">Admin 2 (Siti)</option>
+        <option value="RT FIYANTO">Admin 3 (Andi)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- STATUS UTAMA -->
+  <div class="card">
+    <h2>STATUS REAL-TIME</h2>
+    <div class="status-grid">
+      <div>
+        <div style="font-size: 0.8rem; margin-bottom: 4px; color: #94a3b8;">SENSOR AIR (WLC)</div>
+        <div id="status-air" class="status-box aman">AMAN</div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; margin-bottom: 4px; color: #94a3b8;">ALARM / SIRINE</div>
+        <div id="status-alarm" class="status-box aman">MATI</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOMBOL PANIK -->
+  <div class="card">
+    <h2>KONTROL DARURAT</h2>
+    <button id="btn-panic" class="panic-btn">TAHAN TOMBOL PANIK</button>
+    <div style="text-align: center; font-size: 0.75rem; color: #94a3b8; margin-top: 8px;">
+      Sirine menyala selama tombol ditahan, otomatis mati saat dilepas.
+    </div>
+  </div>
+
+  <!-- STATUS KONEKSI 5 ESP-01S -->
+  <div class="card">
+    <h2>STATUS PERANGKAT (5 NODE)</h2>
+    <div class="device-list">
+      <div class="device-item"><span>Master (Sensor WLC)</span><span id="dev-master" class="badge offline">OFFLINE</span></div>
+      <div class="device-item"><span>Pos 1</span><span id="dev-pos1" class="badge offline">OFFLINE</span></div>
+      <div class="device-item"><span>Pos 2</span><span id="dev-pos2" class="badge offline">OFFLINE</span></div>
+      <div class="device-item"><span>Pos 3</span><span id="dev-pos3" class="badge offline">OFFLINE</span></div>
+      <div class="device-item"><span>Pos 4</span><span id="dev-pos4" class="badge offline">OFFLINE</span></div>
+    </div>
+  </div>
+
+  <!-- RIWAYAT LOG -->
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <h2 style="margin: 0;">RIWAYAT / LOG KEJADIAN</h2>
+      <button onclick="clearLogs()" style="background:none; border:none; color:#ef4444; font-size:0.75rem; cursor:pointer;">Hapus Log</button>
+    </div>
+    <div id="log-container" class="log-box"></div>
+  </div>
+</div>
+
+<script>
+  // HARUS SAMA PERSIS DENGAN PREFIX DI KODE ESP-01S
+  const TOPIC_PREFIX = "sistem_sirine_GCR_RW022";
+  
+  const TOPIC_AIR     = `${TOPIC_PREFIX}/sensor/air`;
+  const TOPIC_TRIGGER = `${TOPIC_PREFIX}/alarm/trigger`;
+  const TOPIC_LOG     = `${TOPIC_PREFIX}/log`;
+  const TOPIC_STATUS  = `${TOPIC_PREFIX}/status/+`;
+
+  // Load pilihan admin terakhir
+  const adminSelect = document.getElementById('admin-select');
+  if (localStorage.getItem('selectedAdmin')) {
+    adminSelect.value = localStorage.getItem('selectedAdmin');
+  }
+  function saveAdmin() {
+    localStorage.setItem('selectedAdmin', adminSelect.value);
+  }
+
+  // Koneksi ke EMQX Broker via Secure WebSocket (WSS Port 8084)
+  const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+    clientId: 'WebAdmin-' + Math.random().toString(16).substr(2, 8)
+  });
+
+  client.on('connect', () => {
+    document.getElementById('broker-status').innerText = "Terhubung ke Server (Online)";
+    document.getElementById('broker-status').style.color = "#4ade80";
+    client.subscribe([TOPIC_AIR, TOPIC_TRIGGER, TOPIC_LOG, TOPIC_STATUS]);
+  });
+
+  client.on('offline', () => {
+    document.getElementById('broker-status').innerText = "Terputus dari Server!";
+    document.getElementById('broker-status').style.color = "#f87171";
+  });
+
+  client.on('message', (topic, message) => {
+    const msg = message.toString();
+
+    // 1. Update Status Air
+    if (topic === TOPIC_AIR) {
+      const el = document.getElementById('status-air');
+      el.innerText = msg;
+      el.className = (msg === 'BAHAYA') ? 'status-box bahaya' : 'status-box aman';
+    }
+
+    // 2. Update Status Alarm/Sirine
+    if (topic === TOPIC_TRIGGER) {
+      const el = document.getElementById('status-alarm');
+      el.innerText = (msg === 'ON') ? 'BERBUNYI' : 'MATI';
+      el.className = (msg === 'ON') ? 'status-box bahaya' : 'status-box aman';
+    }
+
+    // 3. Update Status 5 ESP-01S
+    if (topic.startsWith(`${TOPIC_PREFIX}/status/`)) {
+      const devId = topic.split('/').pop();
+      const badge = document.getElementById(`dev-${devId}`);
+      if (badge) {
+        badge.innerText = msg;
+        badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
+      }
+    }
+
+    // 4. Terima Log Kejadian
+    if (topic === TOPIC_LOG) {
+      try {
+        const data = JSON.parse(msg);
+        addLog(data.sumber, data.aksi);
+      } catch (e) {
+        addLog("Sistem", msg);
+      }
+    }
+  });
+
+  // --- LOGIKA TOMBOL PANIK (PRESS & HOLD) ---
+  const btnPanic = document.getElementById('btn-panic');
+  let isHolding = false;
+
+  function triggerPanicStart(e) {
+    e.preventDefault();
+    if (isHolding) return;
+    isHolding = true;
+    btnPanic.classList.add('active');
+    btnPanic.innerText = "SIRINE AKTIF (LEPAS UNTUK MATIKAN)";
+
+    const adminName = adminSelect.value + " (App)";
+    client.publish(TOPIC_TRIGGER, "ON", { retain: true });
+    client.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DITEKAN" }));
+  }
+
+  function triggerPanicEnd(e) {
+    e.preventDefault();
+    if (!isHolding) return;
+    isHolding = false;
+    btnPanic.classList.remove('active');
+    btnPanic.innerText = "TAHAN TOMBOL PANIK";
+
+    const adminName = adminSelect.value + " (App)";
+    client.publish(TOPIC_TRIGGER, "OFF", { retain: true });
+    client.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DILEPAS (RESET)" }));
+  }
+
+  // Event untuk Mouse (Laptop) & Sentuhan Layar (HP)
+  btnPanic.addEventListener('mousedown', triggerPanicStart);
+  btnPanic.addEventListener('mouseup', triggerPanicEnd);
+  btnPanic.addEventListener('mouseleave', triggerPanicEnd);
+  btnPanic.addEventListener('touchstart', triggerPanicStart);
+  btnPanic.addEventListener('touchend', triggerPanicEnd);
+  btnPanic.addEventListener('touchcancel', triggerPanicEnd);
+
+  // --- MANAJEMEN LOG RIWAYAT ---
+  let logs = JSON.parse(localStorage.getItem('banjir_logs') || '[]');
+  renderLogs();
+
+  function addLog(sumber, aksi) {
+    const now = new Date();
+    const waktu = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID');
+    logs.unshift({ waktu, sumber, aksi });
+    if (logs.length > 50) logs.pop(); // Simpan maksimal 50 log terakhir
+    localStorage.setItem('banjir_logs', JSON.stringify(logs));
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const container = document.getElementById('log-container');
+    container.innerHTML = logs.map(l => `
+      <div class="log-entry">
+        <div class="log-time">${l.waktu}</div>
+        <div><strong>${l.sumber}</strong>: ${l.aksi}</div>
+      </div>
+    `).join('');
+  }
+
+  function clearLogs() {
+    logs = [];
+    localStorage.removeItem('banjir_logs');
+    renderLogs();
+  }
+</script>
+
+</body>
+</html>
