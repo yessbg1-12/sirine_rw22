@@ -3,43 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Monitoring Banjir v3.1</title>
+  <title>Monitoring Banjir v3.2</title>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
     .container { max-width: 500px; margin: 0 auto; }
-    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-    h2 { margin-top: 0; font-size: 1.05rem; color: #94a3b8; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin-top: 0; font-size: 1rem; color: #94a3b8; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
     .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
     .online { background: #166534; color: #4ade80; }
     .offline { background: #7f1d1d; color: #f87171; }
-    
     .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .status-box { padding: 16px; border-radius: 10px; text-align: center; font-weight: bold; font-size: 1.2rem; background: #334155; }
     .aman { background: #065f46; color: #34d399; border: 2px solid #10b981; }
-    .bahaya { background: #991b1b; color: #fca5a5; border: 2px solid #ef4444; animation: pulse 1s infinite; }
-
+    .bahaya { background: #991b1b; color: #fca5a5; border: 2px solid #ef4444; }
     .device-list { display: flex; flex-direction: column; gap: 8px; }
     .device-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #0f172a; border-radius: 8px; font-size: 0.9rem; }
-
-    .panic-btn {
-      width: 100%; padding: 24px; border: none; border-radius: 16px;
-      background: linear-gradient(145deg, #dc2626, #991b1b);
-      color: white; font-size: 1.2rem; font-weight: bold; cursor: pointer;
-      box-shadow: 0 6px 0 #7f1d1d; user-select: none; -webkit-user-select: none;
-      touch-action: manipulation; transition: transform 0.1s;
-    }
-    .panic-btn:active, .panic-btn.active {
-      transform: translateY(4px); box-shadow: 0 2px 0 #7f1d1d; background: #ef4444;
-    }
-
-    .log-box { max-height: 220px; overflow-y: auto; font-size: 0.85rem; background: #0f172a; padding: 10px; border-radius: 8px; }
+    .panic-btn { width: 100%; padding: 24px; border: none; border-radius: 16px; background: #dc2626; color: white; font-size: 1.2rem; font-weight: bold; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    .panic-btn:active, .panic-btn.active { background: #ef4444; transform: scale(0.98); }
+    .log-box { max-height: 200px; overflow-y: auto; font-size: 0.85rem; background: #0f172a; padding: 10px; border-radius: 8px; }
     .log-entry { padding: 6px 0; border-bottom: 1px solid #1e293b; }
     .log-time { color: #64748b; font-size: 0.75rem; }
-
     select { background: #334155; color: white; border: 1px solid #475569; padding: 6px 10px; border-radius: 8px; font-weight: bold; }
-    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
   </style>
 </head>
 <body>
@@ -47,19 +33,18 @@
 <div class="container">
   <div class="header">
     <div>
-      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.1</span></div>
+      <div style="font-size: 1.15rem; font-weight: bold;">Sistem Banjir <span style="font-size:0.75rem; color:#38bdf8;">v3.2</span></div>
       <div id="broker-status" style="font-size: 0.8rem; color: #facc15;">Memulai koneksi...</div>
     </div>
     <div>
       <select id="admin-select" onchange="saveAdmin()">
-        <option value="Admin 1 (Budi)">Admin 1 (ANTON)</option>
+        <option value="Admin 1 (Budi)">Admin 1 (Budi)</option>
         <option value="Admin 2 (Siti)">Admin 2 (Siti)</option>
         <option value="Admin 3 (Andi)">Admin 3 (Andi)</option>
       </select>
     </div>
   </div>
 
-  <!-- STATUS UTAMA -->
   <div class="card">
     <h2>STATUS REAL-TIME</h2>
     <div class="status-grid">
@@ -74,7 +59,6 @@
     </div>
   </div>
 
-  <!-- TOMBOL PANIK -->
   <div class="card">
     <h2>KONTROL DARURAT</h2>
     <button id="btn-panic" class="panic-btn">TAHAN TOMBOL PANIK</button>
@@ -83,7 +67,6 @@
     </div>
   </div>
 
-  <!-- STATUS KONEKSI 5 ESP-01S -->
   <div class="card">
     <h2>STATUS PERANGKAT (5 NODE)</h2>
     <div class="device-list">
@@ -95,7 +78,6 @@
     </div>
   </div>
 
-  <!-- RIWAYAT LOG -->
   <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
       <h2 style="margin: 0;">RIWAYAT / LOG KEJADIAN</h2>
@@ -105,199 +87,192 @@
   </div>
 </div>
 
-<!-- MINI MQTT OVER WEBSOCKET CLIENT (TANPA PERLU LIBRARY EKSTERNAL) -->
+<!-- SCRIPT PENDETEKSI ERROR -->
 <script>
-class MiniMQTT {
-  constructor(url, clientId) {
-    this.url = url;
-    this.clientId = clientId;
-    this.ws = null;
-    this.packetId = 1;
-    this.pingTimer = null;
-    this.onConnect = () => {};
-    this.onMessage = () => {};
-    this.onClose = () => {};
-    this.onError = () => {};
+  window.onerror = function(msg, url, line) {
+    var st = document.getElementById('broker-status');
+    if (st) {
+      st.innerText = "Error Baris " + line + ": " + msg;
+      st.style.color = "#f87171";
+    }
+  };
+</script>
+
+<!-- SCRIPT UTAMA MQTT -->
+<script>
+  var TOPIC_PREFIX  = "banjir_rt05_x9k2m";
+  var TOPIC_AIR     = TOPIC_PREFIX + "/sensor/air";
+  var TOPIC_TRIGGER = TOPIC_PREFIX + "/alarm/trigger";
+  var TOPIC_LOG     = TOPIC_PREFIX + "/log";
+  var TOPIC_STATUS  = TOPIC_PREFIX + "/status/+";
+
+  var statusText = document.getElementById('broker-status');
+  var adminSelect = document.getElementById('admin-select');
+
+  if (localStorage.getItem('selectedAdmin')) {
+    adminSelect.value = localStorage.getItem('selectedAdmin');
+  }
+  function saveAdmin() {
+    localStorage.setItem('selectedAdmin', adminSelect.value);
   }
 
-  encodeStr(str) {
-    const enc = new TextEncoder().encode(str);
-    return [enc.length >> 8, enc.length & 0xff, ...enc];
+  function encodeStr(str) {
+    var enc = new TextEncoder().encode(str);
+    var arr = [enc.length >> 8, enc.length & 255];
+    for (var i = 0; i < enc.length; i++) arr.push(enc[i]);
+    return arr;
   }
 
-  encodeLen(len) {
-    const bytes = [];
+  function encodeLen(len) {
+    var bytes = [];
     do {
-      let digit = len % 128;
+      var digit = len % 128;
       len = Math.floor(len / 128);
-      if (len > 0) digit |= 0x80;
+      if (len > 0) digit = digit | 128;
       bytes.push(digit);
     } while (len > 0);
     return bytes;
   }
 
-  connect() {
-    this.ws = new WebSocket(this.url, 'mqtt');
-    this.ws.binaryType = 'arraybuffer';
+  var ws = null;
+  var isConnected = false;
+  var packetId = 1;
+  var pingTimer = null;
 
-    this.ws.onopen = () => {
-      const payload = this.encodeStr(this.clientId);
-      const varHeader = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c]; // MQTT 3.1.1, CleanSession, KeepAlive 60s
-      const remLen = this.encodeLen(varHeader.length + payload.length);
-      this.ws.send(new Uint8Array([0x10, ...remLen, ...varHeader, ...payload]));
+  function startConnection() {
+    statusText.innerText = "Menghubungkan ke EMQX (8084)...";
+    statusText.style.color = "#facc15";
+
+    var cid = "WebAdmin-" + Math.random().toString(16).substr(2, 8);
+    ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", "mqtt");
+    ws.binaryType = "arraybuffer";
+
+    ws.onopen = function() {
+      var payload = encodeStr(cid);
+      var varHeader =;
+      var remLen = encodeLen(varHeader.length + payload.length);
+      var packet = [16].concat(remLen, varHeader, payload);
+      ws.send(new Uint8Array(packet));
     };
 
-    this.ws.onmessage = (evt) => {
-      const data = new Uint8Array(evt.data);
-      const packetType = data[0] >> 4;
+    ws.onmessage = function(evt) {
+      var data = new Uint8Array(evt.data);
+      var packetType = data[0] >> 4;
 
-      if (packetType === 2) { // CONNACK
+      if (packetType === 2) {
         if (data[3] === 0) {
-          this.pingTimer = setInterval(() => {
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-              this.ws.send(new Uint8Array([0xc0, 0x00])); // PINGREQ
-            }
+          isConnected = true;
+          statusText.innerText = "Terhubung ke Server (Online)";
+          statusText.style.color = "#4ade80";
+          
+          pingTimer = setInterval(function() {
+            if (ws && ws.readyState === 1) ws.send(new Uint8Array([192, 0]));
           }, 25000);
-          this.onConnect();
-        } else {
-          this.onError("Ditolak Broker (Kode " + data[3] + ")");
-        }
-      } else if (packetType === 3) { // PUBLISH
-        const flags = data[0] & 0x0f;
-        const qos = (flags >> 1) & 0x03;
-        let idx = 1, mult = 1, remLen = 0, byte;
-        do {
-          byte = data[idx++];
-          remLen += (byte & 127) * mult;
-          mult *= 128;
-        } while ((byte & 128) !== 0);
 
-        const topicLen = (data[idx] << 8) | data[idx + 1];
+          mqttSubscribe(TOPIC_AIR);
+          mqttSubscribe(TOPIC_TRIGGER);
+          mqttSubscribe(TOPIC_LOG);
+          mqttSubscribe(TOPIC_STATUS);
+        } else {
+          statusText.innerText = "Ditolak Broker (Kode " + data[3] + ")";
+          statusText.style.color = "#f87171";
+        }
+      } else if (packetType === 3) {
+        var flags = data[0] & 15;
+        var qos = (flags >> 1) & 3;
+        var idx = 1, mult = 1, remLen = 0, b;
+        do {
+          b = data[idx++];
+          remLen += (b & 127) * mult;
+          mult *= 128;
+        } while ((b & 128) !== 0);
+
+        var topicLen = (data[idx] << 8) | data[idx + 1];
         idx += 2;
-        const topic = new TextDecoder().decode(data.slice(idx, idx + topicLen));
+        var topic = new TextDecoder().decode(data.slice(idx, idx + topicLen));
         idx += topicLen;
         if (qos > 0) idx += 2;
-        const msg = new TextDecoder().decode(data.slice(idx));
-        this.onMessage(topic, msg);
+        var msg = new TextDecoder().decode(data.slice(idx));
+        handleMessage(topic, msg);
       }
     };
 
-    this.ws.onerror = () => this.onError("Socket Error / Port Diblokir");
-    this.ws.onclose = () => {
-      clearInterval(this.pingTimer);
-      this.onClose();
+    ws.onerror = function() {
+      statusText.innerText = "Error: Socket gagal / Port 8084 diblokir";
+      statusText.style.color = "#f87171";
+    };
+
+    ws.onclose = function() {
+      isConnected = false;
+      clearInterval(pingTimer);
+      statusText.innerText = "Terputus. Menghubungkan ulang...";
+      statusText.style.color = "#f87171";
+      setTimeout(startConnection, 3000);
     };
   }
 
-  subscribe(topic) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    const pid = this.packetId++;
-    const payload = [...this.encodeStr(topic), 0x00];
-    const varHeader = [pid >> 8, pid & 0xff];
-    const remLen = this.encodeLen(varHeader.length + payload.length);
-    this.ws.send(new Uint8Array([0x82, ...remLen, ...varHeader, ...payload]));
+  function mqttSubscribe(topic) {
+    if (!ws || ws.readyState !== 1) return;
+    var pid = packetId++;
+    var payload = encodeStr(topic).concat([0]);
+    var varHeader = [pid >> 8, pid & 255];
+    var remLen = encodeLen(varHeader.length + payload.length);
+    var packet = [130].concat(remLen, varHeader, payload);
+    ws.send(new Uint8Array(packet));
   }
 
-  publish(topic, msg, retain = false) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    const headerByte = 0x30 | (retain ? 0x01 : 0x00);
-    const topicBytes = this.encodeStr(topic);
-    const msgBytes = Array.from(new TextEncoder().encode(msg));
-    const remLen = this.encodeLen(topicBytes.length + msgBytes.length);
-    this.ws.send(new Uint8Array([headerByte, ...remLen, ...topicBytes, ...msgBytes]));
+  function mqttPublish(topic, msg, retain) {
+    if (!ws || ws.readyState !== 1) return;
+    var headerByte = 48 | (retain ? 1 : 0);
+    var topicBytes = encodeStr(topic);
+    var enc = new TextEncoder().encode(msg);
+    var msgBytes = [];
+    for (var i = 0; i < enc.length; i++) msgBytes.push(enc[i]);
+    var remLen = encodeLen(topicBytes.length + msgBytes.length);
+    var packet = [headerByte].concat(remLen, topicBytes, msgBytes);
+    ws.send(new Uint8Array(packet));
   }
-}
 
-// --- KONFIGURASI APLIKASI ---
-const TOPIC_PREFIX  = "sistem_sirine_GCR_RW022";
-const TOPIC_AIR     = `${TOPIC_PREFIX}/sensor/air`;
-const TOPIC_TRIGGER = `${TOPIC_PREFIX}/alarm/trigger`;
-const TOPIC_LOG     = `${TOPIC_PREFIX}/log`;
-const TOPIC_STATUS  = `${TOPIC_PREFIX}/status/+`;
-
-const statusText = document.getElementById('broker-status');
-const adminSelect = document.getElementById('admin-select');
-
-if (localStorage.getItem('selectedAdmin')) {
-  adminSelect.value = localStorage.getItem('selectedAdmin');
-}
-function saveAdmin() {
-  localStorage.setItem('selectedAdmin', adminSelect.value);
-}
-
-let mqttClient;
-let isConnected = false;
-
-function startConnection() {
-  statusText.innerText = "Menghubungkan ke EMQX (8084)...";
-  statusText.style.color = "#facc15";
-
-  const cid = "WebAdmin-" + Math.random().toString(16).substr(2, 8);
-  mqttClient = new MiniMQTT("wss://broker.emqx.io:8084/mqtt", cid);
-
-  mqttClient.onConnect = () => {
-    isConnected = true;
-    statusText.innerText = "Terhubung ke Server (Online)";
-    statusText.style.color = "#4ade80";
-    mqttClient.subscribe(TOPIC_AIR);
-    mqttClient.subscribe(TOPIC_TRIGGER);
-    mqttClient.subscribe(TOPIC_LOG);
-    mqttClient.subscribe(TOPIC_STATUS);
-  };
-
-  mqttClient.onMessage = (topic, msg) => {
+  function handleMessage(topic, msg) {
     if (topic === TOPIC_AIR) {
-      const el = document.getElementById('status-air');
+      var el = document.getElementById('status-air');
       el.innerText = msg;
       el.className = (msg === 'BAHAYA') ? 'status-box bahaya' : 'status-box aman';
-      }
-if (topic === TOPIC_TRIGGER) {
-const el = document.getElementById('status-alarm');
-el.innerText = (msg === 'ON') ? 'BERBUNYI' : 'MATI';
-el.className = (msg === 'ON') ? 'status-box bahaya' : 'status-box aman';
-}
-if (topic.startsWith(${TOPIC_PREFIX}/status/)) {
-const devId = topic.split('/').pop();
-const badge = document.getElementById(dev-${devId});
-if (badge) {
+    }
+    if (topic === TOPIC_TRIGGER) {
+      var el2 = document.getElementById('status-alarm');
+      el2.innerText = (msg === 'ON') ? 'BERBUNYI' : 'MATI';
+      el2.className = (msg === 'ON') ? 'status-box bahaya' : 'status-box aman';
+    }
+    if (topic.indexOf(TOPIC_PREFIX + "/status/") === 0) {
+      var devId = topic.split('/').pop();
+      var badge = document.getElementById('dev-' + devId);
+      if (badge) {
 badge.innerText = msg;
 badge.className = (msg === 'ONLINE') ? 'badge online' : 'badge offline';
 }
 }
 if (topic === TOPIC_LOG) {
 try {
-const data = JSON.parse(msg);
+var data = JSON.parse(msg);
 addLog(data.sumber, data.aksi);
 } catch (e) {
 addLog("Sistem", msg);
 }
 }
-};
-mqttClient.onError = (err) => {
-statusText.innerText = "Error: " + err;
-statusText.style.color = "#f87171";
-};
-mqttClient.onClose = () => {
-isConnected = false;
-statusText.innerText = "Terputus. Menghubungkan ulang...";
-statusText.style.color = "#f87171";
-setTimeout(startConnection, 3000);
-};
-mqttClient.connect();
 }
 startConnection();
-// --- LOGIKA TOMBOL PANIK ---
-const btnPanic = document.getElementById('btn-panic');
-let isHolding = false;
+var btnPanic = document.getElementById('btn-panic');
+var isHolding = false;
 function triggerPanicStart(e) {
 e.preventDefault();
 if (isHolding || !isConnected) return;
 isHolding = true;
 btnPanic.classList.add('active');
 btnPanic.innerText = "SIRINE AKTIF (LEPAS UNTUK MATIKAN)";
-const adminName = adminSelect.value + " (App)";
-mqttClient.publish(TOPIC_TRIGGER, "ON", true);
-mqttClient.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DITEKAN" }), false);
+var adminName = adminSelect.value + " (App)";
+mqttPublish(TOPIC_TRIGGER, "ON", true);
+mqttPublish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DITEKAN" }), false);
 }
 function triggerPanicEnd(e) {
 e.preventDefault();
@@ -306,9 +281,9 @@ isHolding = false;
 btnPanic.classList.remove('active');
 btnPanic.innerText = "TAHAN TOMBOL PANIK";
 if (!isConnected) return;
-const adminName = adminSelect.value + " (App)";
-mqttClient.publish(TOPIC_TRIGGER, "OFF", true);
-mqttClient.publish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DILEPAS (RESET)" }), false);
+var adminName = adminSelect.value + " (App)";
+mqttPublish(TOPIC_TRIGGER, "OFF", true);
+mqttPublish(TOPIC_LOG, JSON.stringify({ sumber: adminName, aksi: "TOMBOL PANIK DILEPAS (RESET)" }), false);
 }
 btnPanic.addEventListener('mousedown', triggerPanicStart);
 btnPanic.addEventListener('mouseup', triggerPanicEnd);
@@ -316,23 +291,27 @@ btnPanic.addEventListener('mouseleave', triggerPanicEnd);
 btnPanic.addEventListener('touchstart', triggerPanicStart);
 btnPanic.addEventListener('touchend', triggerPanicEnd);
 btnPanic.addEventListener('touchcancel', triggerPanicEnd);
-// --- LOG RIWAYAT ---
-let logs = JSON.parse(localStorage.getItem('banjir_logs') || '[]');
+var logs = JSON.parse(localStorage.getItem('banjir_logs') || '[]');
 renderLogs();
 function addLog(sumber, aksi) {
-const now = new Date();
-const waktu = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID');
-logs.unshift({ waktu, sumber, aksi });
+var now = new Date();
+var waktu = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID');
+logs.unshift({ waktu: waktu, sumber: sumber, aksi: aksi });
 if (logs.length > 50) logs.pop();
 localStorage.setItem('banjir_logs', JSON.stringify(logs));
 renderLogs();
 }
 function renderLogs() {
-const container = document.getElementById('log-container');
-container.innerHTML = logs.map(l => <div class="log-entry"> <div class="log-time">${l.waktu}</div> <div><strong>${l.sumber}</strong>: ${l.aksi}</div> </div>).join('');
+var container = document.getElementById('log-container');
+var html = "";
+for (var i = 0; i < logs.length; i++) {
+html += '' + logs[i].waktu + '' + logs[i].sumber + ': ' + logs[i].aksi + '';
+}
+container.innerHTML = html;
 }
 function clearLogs() {
 logs = [];
 localStorage.removeItem('banjir_logs');
 renderLogs();
 }
+  </html>
